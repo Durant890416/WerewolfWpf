@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>12人狼人殺・電子法官與防窺助手</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --card: #1a202c;
+      --card-light: #252e3f;
+      --primary: #2563eb;
+      --success: #059669;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #93c5fd;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .phase-title { font-size: 1.25rem; font-weight: 700; margin: 0; }
+    .broadcast { color: var(--accent); font-size: 0.95rem; margin: 6px 0 0; }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--card-light);
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+    .btn-primary { background: var(--primary); }
+    .btn-success { background: var(--success); }
+    .btn-danger { background: var(--danger); }
+    .btn-warning { background: var(--warning); }
+    .btn-muted { background: #4b5563; }
+    .btn-god { background: #374151; color: #fde68a; padding: 8px 12px; font-size: 0.9rem; white-space: nowrap; }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      font-size: 1rem;
+      border-radius: 10px;
+      border: 1px solid #4b5563;
+      background: #111827;
+      color: #fff;
+      margin: 8px 0 14px;
+    }
+
+    .role-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .seat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 12px 0;
+    }
+    @media (min-width: 600px) {
+      .role-grid { grid-template-columns: repeat(4, 1fr); }
+      .seat-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .seat-btn {
+      padding: 14px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 64px;
+    }
+    .seat-btn.selected { background: var(--success); outline: 2px solid #6ee7b7; }
+    .seat-num { font-size: 1.05rem; }
+    .seat-name { font-size: 0.82rem; color: #d1d5db; font-weight: 400; }
+    .extra-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+    .extra-actions button { flex: 1 1 auto; min-width: 120px; }
+    .prompt-text { font-size: 1.05rem; font-weight: 700; margin: 0 0 8px; white-space: pre-line; }
+    .alive-bar { font-size: 0.88rem; color: #d1d5db; line-height: 1.6; }
+
+    /* 防窺遮罩層 */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: #06080c;
+      z-index: 999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+    .overlay.show { display: flex; }
+    .overlay-msg { font-size: 1.35rem; font-weight: 700; margin-bottom: 24px; white-space: pre-line; line-height: 1.6; }
+    .overlay-btn { background: var(--success); color: #052e16; font-size: 1.15rem; padding: 16px 28px; width: 100%; max-width: 320px; }
+
+    /* 上帝視角彈窗 */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.8);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal.show { display: flex; }
+    .modal-box {
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 640px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+    }
+    .modal-body {
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.9rem;
+      color: #fde68a;
+      background: #1f2937;
+      padding: 12px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      margin: 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 頂部狀態列 -->
+    <div class="card">
+      <div class="header">
+        <h1 class="phase-title" id="txtPhase">身分登記階段</h1>
+        <button class="btn-god" onclick="openGodModal()">上帝視角</button>
+      </div>
+      <p class="broadcast" id="txtBroadcast">歡迎來到 12 人狼人殺面殺助手</p>
+    </div>
+
+    <!-- A. 身分登記面板 -->
+    <div class="card" id="panelSetup">
+      <div class="prompt-text" id="txtSetupSeat">第 1 / 12 位玩家登記</div>
+      <label for="inpPlayerName" style="font-size:0.92rem;color:#d1d5db;">玩家暱稱（可留空預設為座號）：</label>
+      <input type="text" id="inpPlayerName" placeholder="例如：小明（留空預設為座號）" />
+      <div style="font-size:0.92rem;color:#d1d5db;margin-bottom:8px;">請選擇你的職業（固定顯示全部職業，防推算）：</div>
+      <div class="role-grid" id="gridRoles"></div>
+    </div>
+
+    <!-- B. 互動操作面板 -->
+    <div class="card" id="panelAction" style="display:none;">
+      <div class="prompt-text" id="txtActionPrompt"></div>
+      <div class="seat-grid" id="gridSeats"></div>
+      <div class="extra-actions" id="panelExtra"></div>
+    </div>
+
+    <!-- C. 遊戲結束面板 -->
+    <div class="card" id="panelGameOver" style="display:none;text-align:center;padding:28px 16px;">
+      <div id="txtWinner" style="font-size:1.5rem;font-weight:700;color:#fbbf24;margin-bottom:18px;"></div>
+      <button class="btn-primary" onclick="openGodModal()" style="width:100%;max-width:280px;">開啟完整上帝視角復盤</button>
+    </div>
+
+    <!-- 底部存活名單 -->
+    <div class="card">
+      <div class="alive-bar" id="txtAliveBar">尚未完成 12 人身分登記。</div>
+    </div>
+  </div>
+
+  <!-- 防窺黑幕遮罩 -->
+  <div class="overlay" id="privacyOverlay">
+    <div class="overlay-msg" id="txtOverlayMsg">已防窺鎖定，請交給下一位玩家</div>
+    <button class="overlay-btn" onclick="unlockOverlay()">我已準備好，解除遮罩</button>
+  </div>
+
+  <!-- 上帝視角復盤彈窗 -->
+  <div class="modal" id="godModal">
+    <div class="modal-box">
+      <div class="header">
+        <strong style="font-size:1.1rem;color:#fde68a;">上帝視角（God View）</strong>
+        <button class="btn-muted" style="padding:6px 12px;font-size:0.9rem;" onclick="closeGodModal()">關閉</button>
+      </div>
+      <div class="modal-body" id="txtGodContent"></div>
+    </div>
+  </div>
+
+<script>
+const ROLES = [
+  { key: 'Seer', name: '預言家', faction: 'god' },
+  { key: 'Witch', name: '女巫', faction: 'god' },
+  { key: 'Hunter', name: '獵人', faction: 'god' },
+  { key: 'Idiot', name: '白癡', faction: 'god' },
+  { key: 'Villager', name: '村民', faction: 'villager' },
+  { key: 'Werewolf', name: '普通狼人', faction: 'wolf' },
+  { key: 'WolfKing', name: '狼王', faction: 'wolf' }
+];
+
+const remainingQuota = {
+  Seer: 1, Witch: 1, Hunter: 1, Idiot: 1,
+  Villager: 4, Werewolf: 3, WolfKing: 1
+};
+
+const players = [];
+const godLogs = [];
+let setupSeat = 1;
+let dayCount = 0;
+let hasAntidote = true;
+let hasPoison = true;
+
+let wolfTargetSeat = null;
+let savedByWitch = false;
+let poisonTargetSeat = null;
+let nightDeaths = [];
+
+let sheriffCandidates = new Set();
+let sheriffNeverRan = new Set();
+let sheriffVoters = [];
+let voterIndex = 0;
+let sheriffVoteRound = 1;
+let sheriffTally = {};
+
+let badgeTransferQueue = [];
+let shooterQueue = [];
+let overlayCallback = null;
+
+function roleInfo(key) {
+  return ROLES.find(r => r.key === key);
+}
+
+function findPlayer(seat) {
+  return players.find(p => p.seat === seat);
+}
+
+function logGod(msg) {
+  godLogs.push(msg);
+}
+
+function setBroadcast(msg) {
+  document.getElementById('txtBroadcast').textContent = msg;
+}
+
+function setPhase(title) {
+  document.getElementById('txtPhase').textContent = title;
+}
+
+function refreshAliveBar() {
+  const el = document.getElementById('txtAliveBar');
+  if (players.length === 0) {
+    el.textContent = '尚未完成 12 人身分登記。';
+    return;
+  }
+  const alive = players.filter(p => p.isAlive).map(p => {
+    const tags = [];
+    if (p.isSheriff) tags.push('警長');
+    if (p.isIdiotRevealed) tags.push('白癡已翻');
+    return `${p.seat}號(${p.name})${tags.length ? '[' + tags.join('/') + ']' : ''}`;
+  });
+  el.textContent = `存活玩家（${alive.length}人）：` + alive.join('、');
+}
+
+function showPrivacyOverlay(msg, cb) {
+  document.getElementById('txtOverlayMsg').textContent = msg;
+  overlayCallback = cb;
+  document.getElementById('privacyOverlay').classList.add('show');
+}
+
+function unlockOverlay() {
+  document.getElementById('privacyOverlay').classList.remove('show');
+  const fn = overlayCallback;
+  overlayCallback = null;
+  if (fn) fn();
+}
+
+function canShootNow(p) {
+  if (p.role === 'Hunter') {
+    return ['WolfKill', 'Exiled', 'HunterShot'].includes(p.deathReason);
+  }
+  if (p.role === 'WolfKing') {
+    return ['Exiled', 'HunterShot'].includes(p.deathReason);
+  }
+  return false;
+}
+
+function killPlayer(p, reason, detail) {
+  p.isAlive = false;
+  p.deathReason = reason;
+  logGod(`${detail}：${p.seat} 號（${p.name} / ${roleInfo(p.role).name}）。`);
+}
+
+// =========================================================
+// 1. 身分登記（固定 7 職業、防偷看）
+// =========================================================
+function initSetup() {
+  const grid = document.getElementById('gridRoles');
+  grid.innerHTML = '';
+  ROLES.forEach(r => {
+    const btn = document.createElement('button');
+    btn.textContent = r.name;
+    btn.onclick = () => handleRolePick(r.key);
+    grid.appendChild(btn);
+  });
+  startSetupSeat(1);
+}
+
+function startSetupSeat(seat) {
+  setupSeat = seat;
+  setPhase('身分登記階段');
+  document.getElementById('txtSetupSeat').textContent = `第 ${seat} / 12 位玩家登記`;
+  document.getElementById('inpPlayerName').value = '';
+  setBroadcast(`請 ${seat} 號玩家輸入暱稱並選擇職業，選完將自動蓋上防窺黑幕。`);
+  refreshAliveBar();
+}
+
+function handleRolePick(roleKey) {
+  if (remainingQuota[roleKey] <= 0) {
+    alert('此選項目前無法選擇，請重新選擇其他職業。');
+    return;
+  }
+  remainingQuota[roleKey]--;
+  const rawName = document.getElementById('inpPlayerName').value.trim();
+  const name = rawName || `${setupSeat}號`;
+
+  players.push({
+    seat: setupSeat,
+    name,
+    role: roleKey,
+    isAlive: true,
+    deathReason: 'None',
+    isIdiotRevealed: false,
+    isSheriff: false
+  });
+
+  if (setupSeat < 12) {
+    const next = setupSeat + 1;
+    showPrivacyOverlay(`已登記 ${setupSeat} 號玩家\n請交給第 ${next} 位玩家`, () => startSetupSeat(next));
+  } else {
+    logGod('12 位玩家身分登記完成，遊戲正式開始。');
+    document.getElementById('panelSetup').style.display = 'none';
+    document.getElementById('panelAction').style.display = 'block';
+    showPrivacyOverlay('12 位玩家皆已登記完成\n準備進入第 1 夜', startNight);
+  }
+}
+
+// =========================================================
+// 2. 夜晚階段
+// =========================================================
+function startNight() {
+  dayCount++;
+  wolfTargetSeat = null;
+  savedByWitch = false;
+  poisonTargetSeat = null;
+  nightDeaths = [];
+
+  setPhase(`第 ${dayCount} 夜`);
+  refreshAliveBar();
+  startWolfPhase();
+}
+
+function startWolfPhase() {
+  const wolves = players.filter(p => p.isAlive && roleInfo(p.role).faction === 'wolf');
+  const wolfHint = wolves.length > 0
+    ? `存活狼人：${wolves.map(w => `${w.seat}號(${roleInfo(w.role).name})`).join('、')}`
+    : '（場上已無存活狼人，請點「空刀 / 跳過」保持時間一致）';
+
+  setBroadcast(dayCount === 1
+    ? '天黑請閉眼。狼人請睜眼，確認彼此身分與狼王位置，並選擇擊殺目標。'
+    : '天黑請閉眼。狼人請睜眼，請選擇今晚要擊殺的目標。');
+
+  renderSeatGrid(
+    `【狼人行動】${wolfHint}\n請點選要擊殺的存活玩家座號：`,
+    true,
+    seat => {
+      wolfTargetSeat = seat;
+      logGod(`第 ${dayCount} 夜狼人選擇擊殺 ${seat} 號。`);
+      showPrivacyOverlay('狼人請閉眼\n準備進入預言家階段', startSeerPhase);
+    },
+    [{
+      text: '空刀 / 跳過',
+      cls: 'btn-muted',
+      onClick: () => {
+        wolfTargetSeat = null;
+        logGod(`第 ${dayCount} 夜狼人選擇空刀。`);
+        showPrivacyOverlay('狼人請閉眼\n準備進入預言家階段', startSeerPhase);
+      }
+    }]
+  );
+}
+
+function startSeerPhase() {
+  const seer = players.find(p => p.role === 'Seer');
+  setBroadcast('預言家請睜眼，請選擇今晚要查驗的對象。');
+
+  renderSeatGrid(
+    '【預言家查驗】請點選一名存活玩家座號查驗陣營：',
+    true,
+    seat => {
+      const target = findPlayer(seat);
+      if (seer && seer.isAlive) {
+        const res = roleInfo(target.role).faction === 'wolf' ? '【狼人】' : '【好人】';
+        logGod(`第 ${dayCount} 夜預言家查驗 ${seat} 號，結果為 ${res}。`);
+        showPrivacyOverlay(`查驗結果：${seat} 號玩家是 ${res}\n（確認後請交還，準備進入女巫階段）`, startWitchAntidotePhase);
+      } else {
+        showPrivacyOverlay('查驗完成\n準備進入女巫階段', startWitchAntidotePhase);
+      }
+    }
+  );
+}
+
+function startWitchAntidotePhase() {
+  const witch = players.find(p => p.role === 'Witch');
+  const witchAlive = witch && witch.isAlive;
+
+  setBroadcast('女巫請睜眼。');
+  document.getElementById('gridSeats').innerHTML = '';
+  const extra = document.getElementById('panelExtra');
+  extra.innerHTML = '';
+
+  let info = `【女巫解藥階段】解藥：${hasAntidote ? '有（不可自救）' : '已用完'}｜毒藥：${hasPoison ? '有' : '已用完'}\n`;
+
+  if (witchAlive && hasAntidote) {
+    if (wolfTargetSeat !== null) {
+      const isSelf = witch.seat === wolfTargetSeat;
+      info += isSelf
+        ? `今晚被狼人擊殺的是 ${wolfTargetSeat} 號（即女巫本人，規則不可自救）。`
+        : `今晚被狼人擊殺的是 ${wolfTargetSeat} 號，是否使用解藥救人？`;
+      document.getElementById('txtActionPrompt').textContent = info;
+
+      if (!isSelf) {
+        extra.appendChild(makeBtn('使用解藥救人', 'btn-success', () => {
+          savedByWitch = true;
+          hasAntidote = false;
+          logGod(`第 ${dayCount} 夜女巫使用解藥救了 ${wolfTargetSeat} 號。`);
+          startWitchPoisonPhase(true);
+        }));
+      }
+      extra.appendChild(makeBtn('不使用解藥', 'btn-muted', () => startWitchPoisonPhase(false)));
+      return;
+    } else {
+      info += '今晚無人被狼人擊殺。';
+    }
+  } else {
+    info += '（今晚不顯示刀口資訊）';
+  }
+
+  document.getElementById('txtActionPrompt').textContent = info;
+  extra.appendChild(makeBtn('下一步（毒藥階段）', 'btn-primary', () => startWitchPoisonPhase(false)));
+}
+
+function startWitchPoisonPhase(usedAntidoteNow) {
+  const witch = players.find(p => p.role === 'Witch');
+  const witchAlive = witch && witch.isAlive;
+  const canUsePoison = witchAlive && hasPoison && !usedAntidoteNow;
+
+  if (!canUsePoison) {
+    document.getElementById('txtActionPrompt').textContent = '【女巫毒藥階段】本階段結束，請點擊下方按鈕閉眼。';
+    document.getElementById('gridSeats').innerHTML = '';
+    const extra = document.getElementById('panelExtra');
+    extra.innerHTML = '';
+    extra.appendChild(makeBtn('女巫請閉眼', 'btn-primary', () =>
+      showPrivacyOverlay('女巫請閉眼\n準備確認獵人狀態', startHunterCheckPhase)));
+    return;
+  }
+
+  renderSeatGrid(
+    '【女巫毒藥】請點選要毒殺的存活玩家座號，或點「不使用毒藥」：',
+    true,
+    seat => {
+      poisonTargetSeat = seat;
+      hasPoison = false;
+      logGod(`第 ${dayCount} 夜女巫使用毒藥毒殺 ${seat} 號。`);
+      showPrivacyOverlay('女巫請閉眼\n準備確認獵人狀態', startHunterCheckPhase);
+    },
+    [{
+      text: '不使用毒藥',
+      cls: 'btn-muted',
+      onClick: () => showPrivacyOverlay('女巫請閉眼\n準備確認獵人狀態', startHunterCheckPhase)
+    }]
+  );
+}
+
+function startHunterCheckPhase() {
+  if (wolfTargetSeat !== null && !savedByWitch) {
+    const t = findPlayer(wolfTargetSeat);
+    if (t && t.isAlive) {
+      killPlayer(t, 'WolfKill', `第 ${dayCount} 夜被狼人擊殺`);
+      nightDeaths.push(t);
+    }
+  }
+
+  if (poisonTargetSeat !== null) {
+    const pt = findPlayer(poisonTargetSeat);
+    if (pt && pt.isAlive) {
+      killPlayer(pt, 'WitchPoison', `第 ${dayCount} 夜被女巫毒殺`);
+      if (!nightDeaths.includes(pt)) nightDeaths.push(pt);
+    }
+  }
+
+  refreshAliveBar();
+  const hunter = players.find(p => p.role === 'Hunter');
+  let statusMsg = '狀態確認中...';
+  if (hunter && (hunter.isAlive || canShootNow(hunter))) {
+    statusMsg = hunter.deathReason !== 'WitchPoison'
+      ? '你的狀態：【可開槍】（若遭狼刀或放逐出局可發動技能）'
+      : '你的狀態：【不可開槍】（你已被女巫毒殺，無法開槍）';
+  }
+
+  setBroadcast('獵人請睜眼，確認今晚開槍狀態。');
+  document.getElementById('txtActionPrompt').textContent = `【獵人狀態確認】\n${statusMsg}`;
+  document.getElementById('gridSeats').innerHTML = '';
+  const extra = document.getElementById('panelExtra');
+  extra.innerHTML = '';
+  extra.appendChild(makeBtn('獵人請閉眼，進入白天', 'btn-primary', () => {
+    if (dayCount === 1) startSheriffElection();
+    else announceNightDeaths();
+  }));
+}
+
+// =========================================================
+// 3. 第 1 天警長競選
+// =========================================================
+function startSheriffElection() {
+  setPhase('第 1 天・警長競選（上警）');
+  setBroadcast('天亮了，請睜眼。現在開始競選警長，請點選「上警」玩家座號。');
+  sheriffCandidates.clear();
+  sheriffNeverRan.clear();
+
+  renderMultiToggleGrid(
+    '【上警登記】點選要「上警」的玩家座號（可複選；若無人上警直接按確認）：',
+    sheriffCandidates,
+    '確認上警名單',
+    () => {
+      if (sheriffCandidates.size === 0) {
+        setBroadcast('無人競選警長，本局警徽流失！');
+        logGod('第 1 天無人上警，警徽流失。');
+        announceNightDeaths();
+        return;
+      }
+      if (sheriffCandidates.size === 12) {
+        setBroadcast('全體玩家皆上警，無人可投票，本局警徽流失！');
+        logGod('第 1 天 12 人全上警，警徽流失。');
+        announceNightDeaths();
+        return;
+      }
+      players.forEach(p => {
+        if (!sheriffCandidates.has(p.seat)) sheriffNeverRan.add(p.seat);
+      });
+      const listStr = [...sheriffCandidates].sort((a,b)=>a-b).map(s=>`${s}號`).join('、');
+      logGod(`第 1 天上警名單：${listStr}`);
+      startSheriffDropoutPhase();
+    }
+  );
+}
+
+function startSheriffDropoutPhase() {
+  if (sheriffCandidates.size === 1) {
+    const sole = [...sheriffCandidates][0];
+    assignSheriff(sole, '其餘候選人皆退水，直接當選警長');
+    announceNightDeaths();
+    return;
+  }
+
+  setBroadcast('請上警玩家依序發言。若有人要「退水」，請點選該座號；發言結束請按「開始投票」。');
+  const grid = document.getElementById('gridSeats');
+  const extra = document.getElementById('panelExtra');
+  grid.innerHTML = '';
+  extra.innerHTML = '';
+
+  const sorted = [...sheriffCandidates].sort((a,b)=>a-b);
+  document.getElementById('txtActionPrompt').textContent =
+    `【上警發言與退水】目前警上：${sorted.map(s=>`${s}號`).join('、')}\n點選座號可使其退水（退水後無投票權）：`;
+
+  sorted.forEach(seat => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-warning seat-btn';
+    btn.innerHTML = `<span class="seat-num">${seat} 號</span><span class="seat-name">點此退水</span>`;
+    btn.onclick = () => {
+      sheriffCandidates.delete(seat);
+      logGod(`警長競選期間，${seat} 號玩家退水。`);
+      startSheriffDropoutPhase();
+    };
+    grid.appendChild(btn);
+  });
+
+  extra.appendChild(makeBtn('結束發言，開始投票', 'btn-primary', () => {
+    sheriffVoters = [...sheriffNeverRan].sort((a,b)=>a-b);
+    sheriffVoteRound = 1;
+    sheriffTally = {};
+    sheriffCandidates.forEach(c => sheriffTally[c] = 0);
+    voterIndex = 0;
+    startSheriffVoteTurn();
+  }));
+}
+
+function startSheriffVoteTurn() {
+  if (voterIndex >= sheriffVoters.length) {
+    evaluateSheriffVote();
+    return;
+  }
+  const voter = sheriffVoters[voterIndex];
+  setPhase(`警長投票（第 ${sheriffVoteRound} 輪）`);
+  setBroadcast(`請 ${voter} 號玩家投票給警上候選人（或點選棄票）。`);
+
+  const grid = document.getElementById('gridSeats');
+  const extra = document.getElementById('panelExtra');
+  grid.innerHTML = '';
+  extra.innerHTML = '';
+  document.getElementById('txtActionPrompt').textContent =
+    `【警長投票・第 ${sheriffVoteRound} 輪】請 ${voter} 號玩家選擇候選人：`;
+
+  [...sheriffCandidates].sort((a,b)=>a-b).forEach(cand => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-primary seat-btn';
+    btn.innerHTML = `<span class="seat-num">投給 ${cand} 號</span>`;
+    btn.onclick = () => {
+      sheriffTally[cand]++;
+      voterIndex++;
+      startSheriffVoteTurn();
+    };
+    grid.appendChild(btn);
+  });
+
+  extra.appendChild(makeBtn('棄票', 'btn-muted', () => {
+    voterIndex++;
+    startSheriffVoteTurn();
+  }));
+}
+
+function evaluateSheriffVote() {
+  const entries = Object.entries(sheriffTally).map(([k,v]) => [Number(k), v]);
+  const maxVotes = entries.length ? Math.max(...entries.map(e => e[1])) : 0;
+  const top = entries.filter(e => e[1] === maxVotes).map(e => e[0]);
+
+  if (maxVotes === 0) {
+    setBroadcast('警長投票全體棄票，本局警徽流失！');
+    logGod('警長投票全體棄票，警徽流失。');
+    announceNightDeaths();
+    return;
+  }
+
+  if (top.length === 1) {
+    assignSheriff(top[0], `以 ${maxVotes} 票當選警長`);
+    announceNightDeaths();
+    return;
+  }
+
+  if (sheriffVoteRound === 1) {
+    sheriffCandidates = new Set(top);
+    sheriffVoteRound = 2;
+    sheriffTally = {};
+    top.forEach(c => sheriffTally[c] = 0);
+    voterIndex = 0;
+    alert(`${top.map(s=>`${s}號`).join('、')} 平票（各 ${maxVotes} 票），進入 PK 投票！`);
+    logGod(`警長首輪平票：${top.join('、')} 號進入 PK。`);
+    startSheriffVoteTurn();
+  } else {
+    setBroadcast('警長 PK 再次平票，本局警徽流失！');
+    logGod('警長 PK 再次平票，警徽流失。');
+    announceNightDeaths();
+  }
+}
+
+function assignSheriff(seat, reasonLog) {
+  const s = findPlayer(seat);
+  s.isSheriff = true;
+  refreshAliveBar();
+  logGod(`${seat} 號（${s.name}）${reasonLog}。`);
+  alert(`恭喜 ${seat} 號玩家當選本局警長！（白天放逐投票計 1.5 票）`);
+}
+
+// =========================================================
+// 4. 公布死訊、白天放逐、開槍與警徽移交
+// =========================================================
+function announceNightDeaths() {
+  setPhase(`第 ${dayCount} 天・昨夜死訊`);
+  const shuffled = [...nightDeaths].map(p => p.seat).sort(() => Math.random() - 0.5);
+  const deathText = nightDeaths.length === 0
+    ? '昨晚是平安夜。'
+    : `昨晚死亡的是：${shuffled.map(s => `${s}號`).join('、')} 玩家。`;
+
+  const sheriff = players.find(p => p.isAlive && p.isSheriff);
+  const dirText = sheriff ? `請警長 ${sheriff.seat} 號決定從警左或警右開始發言。` : '';
+  setBroadcast(`${dayCount > 1 ? '天亮了，請睜眼。' : ''}${deathText} ${dirText}`);
+
+  badgeTransferQueue = [];
+  shooterQueue = [];
+  nightDeaths.forEach(dead => {
+    if (dead.isSheriff) badgeTransferQueue.push(dead);
+    if (dead.role === 'Hunter' && canShootNow(dead)) shooterQueue.push(dead);
+  });
+
+  processSpecialQueues(() => {
+    if (checkAndHandleWinner()) return;
+    startDayExilePhase();
+  });
+}
+
+function startDayExilePhase() {
+  setPhase(`第 ${dayCount} 天・白天放逐投票（警長 1.5 票）`);
+  setBroadcast('請討論並點選白天放逐出局的玩家座號，或點選「平安／無人放逐」。');
+  refreshAliveBar();
+
+  renderSeatGrid(
+    '【白天放逐】請點選被放逐出局的玩家座號（白癡翻牌免死；警長計 1.5 票）：',
+    true,
+    seat => {
+      const target = findPlayer(seat);
+      badgeTransferQueue = [];
+      shooterQueue = [];
+
+      if (target.role === 'Idiot' && !target.isIdiotRevealed) {
+        target.isIdiotRevealed = true;
+        refreshAliveBar();
+        logGod(`第 ${dayCount} 天 ${seat} 號翻出白癡身分免死，失去投票權。`);
+        alert(`${seat} 號玩家翻牌亮出【白癡】身分，免除本次放逐，但失去投票權！`);
+        if (checkAndHandleWinner()) return;
+        showPrivacyOverlay(`第 ${dayCount} 天結束\n準備進入第 ${dayCount + 1} 夜`, startNight);
+        return;
+      }
+
+      killPlayer(target, 'Exiled', `第 ${dayCount} 天白天放逐出局`);
+      if (target.isSheriff) badgeTransferQueue.push(target);
+      if (canShootNow(target)) shooterQueue.push(target);
+
+      processSpecialQueues(() => {
+        if (checkAndHandleWinner()) return;
+        showPrivacyOverlay(`第 ${dayCount} 天結束\n準備進入第 ${dayCount + 1} 夜`, startNight);
+      });
+    },
+    [{
+      text: '平安／無人放逐',
+      cls: 'btn-muted',
+      onClick: () => {
+        logGod(`第 ${dayCount} 天白天無人放逐。`);
+        if (checkAndHandleWinner()) return;
+        showPrivacyOverlay(`第 ${dayCount} 天結束\n準備進入第 ${dayCount + 1} 夜`, startNight);
+      }
+    }]
+  );
+}
+
+function processSpecialQueues(onDone) {
+  if (badgeTransferQueue.length > 0) {
+    const deadSheriff = badgeTransferQueue.shift();
+    deadSheriff.isSheriff = false;
+    refreshAliveBar();
+
+    renderSeatGrid(
+      `【警徽移交】警長 ${deadSheriff.seat} 號出局！請點選接任警徽的存活玩家，或點「撕毀警徽」：`,
+      true,
+      nextSeat => {
+        const next = findPlayer(nextSeat);
+        next.isSheriff = true;
+        refreshAliveBar();
+        logGod(`${deadSheriff.seat} 號將警徽移交給 ${next.seat} 號（${next.name}）。`);
+        processSpecialQueues(onDone);
+      },
+      [{
+        text: '撕毀警徽',
+        cls: 'btn-danger',
+        onClick: () => {
+          logGod(`${deadSheriff.seat} 號出局時撕毀警徽。`);
+          processSpecialQueues(onDone);
+        }
+      }]
+    );
+    return;
+  }
+
+  if (shooterQueue.length > 0) {
+    const shooter = shooterQueue.shift();
+    const rName = roleInfo(shooter.role).name;
+    renderSeatGrid(
+      `【${rName}開槍】${shooter.seat} 號擁有開槍資格！請點選帶走目標，或點「放棄開槍」：`,
+      true,
+      victimSeat => {
+        const victim = findPlayer(victimSeat);
+        killPlayer(victim, 'HunterShot', `被 ${shooter.seat} 號（${rName}）開槍帶走`);
+        logGod(`${shooter.seat} 號開槍帶走了 ${victim.seat} 號。`);
+        if (victim.isSheriff) badgeTransferQueue.push(victim);
+        if (canShootNow(victim)) shooterQueue.push(victim);
+        refreshAliveBar();
+        processSpecialQueues(onDone);
+      },
+      [{
+        text: '放棄開槍',
+        cls: 'btn-muted',
+        onClick: () => {
+          logGod(`${shooter.seat} 號（${rName}）選擇放棄開槍。`);
+          processSpecialQueues(onDone);
+        }
+      }]
+    );
+    return;
+  }
+
+  onDone();
+}
+
+function checkAndHandleWinner() {
+  const aliveWolves = players.filter(p => p.isAlive && roleInfo(p.role).faction === 'wolf').length;
+  let winner = null;
+  if (aliveWolves === 0) {
+    winner = '好人陣營獲勝（所有狼人皆已出局）';
+  } else {
+    const aliveGods = players.filter(p => p.isAlive && roleInfo(p.role).faction === 'god').length;
+    const aliveVillagers = players.filter(p => p.isAlive && roleInfo(p.role).faction === 'villager').length;
+    if (aliveGods === 0 || aliveVillagers === 0) {
+      winner = '狼人陣營獲勝（達成屠邊條件）';
+    }
+  }
+
+  if (!winner) return false;
+
+  document.getElementById('panelSetup').style.display = 'none';
+  document.getElementById('panelAction').style.display = 'none';
+  document.getElementById('panelGameOver').style.display = 'block';
+  setPhase('遊戲結束');
+  document.getElementById('txtWinner').textContent = winner;
+  setBroadcast(`遊戲結束！${winner}`);
+  refreshAliveBar();
+  openGodModal();
+  return true;
+}
+
+// =========================================================
+// 5. 上帝視角彈窗與 UI 輔助
+// =========================================================
+function deathReasonText(r) {
+  return ({ WolfKill: '狼刀', WitchPoison: '女巫毒殺', Exiled: '白天放逐', HunterShot: '開槍帶走' }[r]) || '無';
+}
+
+function openGodModal() {
+  const lines = ['=== 12 人完整身分與狀態 ==='];
+  players.forEach(p => {
+    const notes = [p.isAlive ? '存活' : '出局'];
+    if (p.isSheriff) notes.push('警長');
+    if (p.isIdiotRevealed) notes.push('白癡已翻牌');
+    if (!p.isAlive) notes.push(deathReasonText(p.deathReason));
+    lines.push(`${String(p.seat).padStart(2, ' ')}號 | ${p.name} | ${roleInfo(p.role).name} | ${notes.join('、')}`);
+  });
+  lines.push('\n=== 事件紀錄 ===');
+  godLogs.forEach(l => lines.push(`• ${l}`));
+
+  document.getElementById('txtGodContent').textContent = lines.join('\n');
+  document.getElementById('godModal').classList.add('show');
+}
+
+function closeGodModal() {
+  document.getElementById('godModal').classList.remove('show');
+}
+
+function renderSeatGrid(prompt, filterAliveOnly, onSeatClick, extraButtons = []) {
+  document.getElementById('txtActionPrompt').textContent = prompt;
+  const grid = document.getElementById('gridSeats');
+  const extra = document.getElementById('panelExtra');
+  grid.innerHTML = '';
+  extra.innerHTML = '';
+
+  players.forEach(p => {
+    const enabled = !filterAliveOnly || p.isAlive;
+    const btn = document.createElement('button');
+    btn.className = 'seat-btn';
+    btn.disabled = !enabled;
+    btn.innerHTML = `<span class="seat-num">${p.seat} 號</span><span class="seat-name">${p.name}${p.isAlive ? '' : ' (出局)'}</span>`;
+    btn.onclick = () => onSeatClick(p.seat);
+    grid.appendChild(btn);
+  });
+
+  extraButtons.forEach(b => extra.appendChild(makeBtn(b.text, b.cls, b.onClick)));
+}
+
+function renderMultiToggleGrid(prompt, selectedSet, confirmText, onConfirm) {
+  document.getElementById('txtActionPrompt').textContent = prompt;
+  const grid = document.getElementById('gridSeats');
+  const extra = document.getElementById('panelExtra');
+  grid.innerHTML = '';
+  extra.innerHTML = '';
+
+  players.filter(p => p.isAlive).forEach(p => {
+    const isSel = selectedSet.has(p.seat);
+    const btn = document.createElement('button');
+    btn.className = 'seat-btn' + (isSel ? ' selected' : '');
+    btn.innerHTML = `<span class="seat-num">${p.seat} 號 ${isSel ? '✓' : ''}</span><span class="seat-name">${p.name}</span>`;
+    btn.onclick = () => {
+      if (selectedSet.has(p.seat)) selectedSet.delete(p.seat);
+      else selectedSet.add(p.seat);
+      renderMultiToggleGrid(prompt, selectedSet, confirmText, onConfirm);
+    };
+    grid.appendChild(btn);
+  });
+
+  extra.appendChild(makeBtn(confirmText, 'btn-primary', onConfirm));
+}
+
+function makeBtn(text, cls, onClick) {
+  const btn = document.createElement('button');
+  btn.textContent = text;
+  btn.className = cls;
+  btn.onclick = onClick;
+  return btn;
+}
+
+initSetup();
+</script>
+</body>
+</html>
