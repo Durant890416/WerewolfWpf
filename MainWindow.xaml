@@ -1,4 +1,4 @@
-﻿<Window x:Class="WolfkillUI.MainWindow"
+﻿<Window x:Class="WerewolfWpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="12人狼人殺・電子法官與上帝視角" Height="720" Width="1080"
