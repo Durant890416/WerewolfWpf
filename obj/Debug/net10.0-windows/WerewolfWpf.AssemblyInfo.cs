@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("WerewolfWpf")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+42d7381cbd3d8e9283b25cac0a5d8ba8f37f26a4")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b7f5bbf898522068925b71ca7b093681180ecdbc")]
 [assembly: System.Reflection.AssemblyProductAttribute("WerewolfWpf")]
 [assembly: System.Reflection.AssemblyTitleAttribute("WerewolfWpf")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

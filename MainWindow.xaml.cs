@@ -22,7 +22,8 @@ public enum DeathReason
     WolfKill,   // 狼刀（獵人可開槍）
     WitchPoison,// 女巫毒（獵人、狼王皆不可開槍）
     Exiled,     // 白天放逐（白癡免死；獵人、狼王可開槍）
-    HunterShot  // 被獵人/狼王開槍帶走（狼王可再連鎖開槍）
+    HunterShot, // 被獵人/狼王開槍帶走（狼王可再連鎖開槍）
+    WolfExplode // 普通狼人白天自爆
 }
 
 public sealed class Player
@@ -274,6 +275,13 @@ public partial class MainWindow : Window
     private void StartSeerPhase()
     {
         var seer = _players.FirstOrDefault(p => p.Role == RoleType.Seer);
+        if (seer is not { IsAlive: true })
+        {
+            LogGod($"第 {_dayCount} 夜預言家已出局，跳過查驗階段。");
+            StartWitchAntidotePhase();
+            return;
+        }
+
         Broadcast("預言家請睜眼，請選擇今晚要查驗的對象。");
 
         RenderSeatGrid(
@@ -282,16 +290,9 @@ public partial class MainWindow : Window
             onSeatClicked: seat =>
             {
                 var target = FindPlayer(seat)!;
-                if (seer is { IsAlive: true })
-                {
-                    string res = target.IsWolfFaction ? "【狼人】" : "【好人】";
-                    LogGod($"第 {_dayCount} 夜預言家查驗 {seat} 號，結果為 {res}。");
-                    ShowPrivacyOverlay($"查驗結果：{seat} 號玩家是 {res}\n（確認後請交還／遮罩，準備進入女巫階段）", StartWitchAntidotePhase);
-                }
-                else
-                {
-                    ShowPrivacyOverlay("查驗完成，準備進入女巫階段", StartWitchAntidotePhase);
-                }
+                string res = target.IsWolfFaction ? "【狼人】" : "【好人】";
+                LogGod($"第 {_dayCount} 夜預言家查驗 {seat} 號，結果為 {res}。");
+                ShowPrivacyOverlay($"查驗結果：{seat} 號玩家是 {res}\n（確認後請交還／遮罩，準備進入女巫階段）", StartWitchAntidotePhase);
             });
     }
 
@@ -299,6 +300,12 @@ public partial class MainWindow : Window
     {
         var witch = _players.FirstOrDefault(p => p.Role == RoleType.Witch);
         bool witchAlive = witch is { IsAlive: true };
+        if (!witchAlive)
+        {
+            LogGod($"第 {_dayCount} 夜女巫已出局，跳過解藥與毒藥階段。");
+            StartHunterCheckPhase();
+            return;
+        }
 
         Broadcast("女巫請睜眼。");
         GridSeatButtons.Children.Clear();
@@ -638,7 +645,74 @@ public partial class MainWindow : Window
         ProcessSpecialQueues(() =>
         {
             if (CheckAndHandleWinner()) return;
-            StartDayExilePhase();
+            StartDaySpeechPhase();
+        });
+    }
+
+    private void StartDaySpeechPhase()
+    {
+        TxtPhaseTitle.Text = $"第 {_dayCount} 天・白天發言";
+        Broadcast("請玩家在同一頁面依座號順序輪流發言；普通狼人可在自己的發言時選擇自爆。");
+        TxtActionPrompt.Text = "【白天發言】玩家依座號順序發言；普通狼人可按自己座位旁的「自爆」按鈕。";
+        GridSeatButtons.Children.Clear();
+        PanelExtraButtons.Children.Clear();
+
+        foreach (var player in _players.OrderBy(p => p.Seat))
+        {
+            var cardGrid = new Grid();
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition());
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var playerLabel = new TextBlock
+            {
+                Text = $"{player.Seat} 號\n{player.Name}{(player.IsAlive ? "" : "（出局）")}{(player.IsSheriff && player.IsAlive ? "（警長）" : "")}",
+                FontSize = 15,
+                FontWeight = FontWeights.Bold,
+                Foreground = player.IsAlive ? Brushes.White : Brushes.Gray,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap
+            };
+            cardGrid.Children.Add(playerLabel);
+
+            if (player.IsAlive && player.Role == RoleType.Werewolf)
+            {
+                var explodeButton = MakeButton("自爆", "#991B1B", () => ExplodeWerewolf(player));
+                explodeButton.Margin = new Thickness(6, 0, 0, 0);
+                explodeButton.Padding = new Thickness(10, 6, 10, 6);
+                Grid.SetColumn(explodeButton, 1);
+                cardGrid.Children.Add(explodeButton);
+            }
+
+            GridSeatButtons.Children.Add(new Border
+            {
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(player.IsAlive ? "#2B3548" : "#181C24")),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(8),
+                Margin = new Thickness(6),
+                Child = cardGrid
+            });
+        }
+
+        PanelExtraButtons.Children.Add(MakeButton("發言結束，開始白天放逐投票", "#2563EB", StartDayExilePhase));
+    }
+
+    private void ExplodeWerewolf(Player wolf)
+    {
+        if (!wolf.IsAlive || wolf.Role != RoleType.Werewolf) return;
+
+        KillPlayer(wolf, DeathReason.WolfExplode, $"第 {_dayCount} 天白天發言時自爆");
+        RefreshAliveBar();
+        LogGod($"第 {_dayCount} 天白天因 {wolf.Seat} 號普通狼人自爆而結束。");
+
+        _badgeTransferQueue.Clear();
+        _shooterQueue.Clear();
+        if (wolf.IsSheriff)
+            _badgeTransferQueue.Enqueue(wolf);
+
+        ProcessSpecialQueues(() =>
+        {
+            if (CheckAndHandleWinner()) return;
+            ShowPrivacyOverlay($"第 {_dayCount} 天因狼人自爆結束，準備進入第 {_dayCount + 1} 夜", StartNight);
         });
     }
 
@@ -943,6 +1017,7 @@ public partial class MainWindow : Window
         DeathReason.WitchPoison => "女巫毒殺",
         DeathReason.Exiled => "白天放逐",
         DeathReason.HunterShot => "開槍帶走",
+        DeathReason.WolfExplode => "白天自爆",
         _ => "無"
     };
 }
